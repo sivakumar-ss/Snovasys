@@ -1,0 +1,104 @@
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+
+import { AuthContext, type AuthStatus } from '@/contexts/auth-context'
+import { authService } from '@/services/auth-service'
+import { AUTH_UNAUTHORIZED_EVENT } from '@/services/api'
+import type { LoginPayload, RegisterPayload, User } from '@/types/auth'
+import { ApiClientError } from '@/utils/api-error'
+import { tokenStorage } from '@/utils/token-storage'
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(() => tokenStorage.getUser())
+  const [status, setStatus] = useState<AuthStatus>(() =>
+    tokenStorage.getToken() ? 'loading' : 'anonymous',
+  )
+
+  useEffect(() => {
+    let active = true
+    const token = tokenStorage.getToken()
+
+    if (!token) {
+      setStatus('anonymous')
+      return
+    }
+
+    const cachedUser = tokenStorage.getUser()
+    authService
+      .me()
+      .then((profile) => {
+        if (!active) return
+        tokenStorage.updateUser(profile)
+        setUser(profile)
+        setStatus('authenticated')
+      })
+      .catch((error: unknown) => {
+        if (!active) return
+
+        if (error instanceof ApiClientError && error.status === 401) {
+          tokenStorage.clear()
+          setUser(null)
+          setStatus('anonymous')
+          return
+        }
+
+        if (cachedUser) {
+          setUser(cachedUser)
+          setStatus('authenticated')
+        } else {
+          tokenStorage.clear()
+          setUser(null)
+          setStatus('anonymous')
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      setUser(null)
+      setStatus('anonymous')
+    }
+
+    window.addEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized)
+    return () => window.removeEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized)
+  }, [])
+
+  const login = useCallback(async (payload: LoginPayload) => {
+    const response = await authService.login(payload)
+    tokenStorage.setSession(response.accessToken, response.user)
+    setUser(response.user)
+    setStatus('authenticated')
+    return response.user
+  }, [])
+
+  const register = useCallback(async (payload: RegisterPayload) => {
+    const response = await authService.register(payload)
+    tokenStorage.setSession(response.accessToken, response.user)
+    setUser(response.user)
+    setStatus('authenticated')
+    return response.user
+  }, [])
+
+  const logout = useCallback(() => {
+    tokenStorage.clear()
+    setUser(null)
+    setStatus('anonymous')
+  }, [])
+
+  const value = useMemo(
+    () => ({
+      user,
+      status,
+      isAuthenticated: status === 'authenticated' && user !== null,
+      login,
+      register,
+      logout,
+    }),
+    [user, status, login, register, logout],
+  )
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
