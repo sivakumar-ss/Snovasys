@@ -8,7 +8,7 @@ spring:
       - optional:file:./.env[.properties]
       - optional:file:./backend/.env[.properties]
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/seatlock}
+    url: ${DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:seatlock}}
     username: ${DB_USERNAME:seatlock}
     password: ${DB_PASSWORD:seatlock}
     hikari:

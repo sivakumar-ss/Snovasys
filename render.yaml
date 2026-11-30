@@ -1,0 +1,52 @@
+# Render Blueprint for SeatLock backend + managed PostgreSQL.
+# Docs: https://render.com/docs/blueprint-spec
+
+databases:
+  - name: seatlock-db
+    databaseName: seatlock
+    user: seatlock
+    plan: free
+
+services:
+  - type: web
+    name: seatlock-api
+    env: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: DB_HOST
+        fromDatabase:
+          name: seatlock-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: seatlock-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: seatlock-db
+          property: database
+      - key: DB_USERNAME
+        fromDatabase:
+          name: seatlock-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: seatlock-db
+          property: password
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_ISSUER
+        value: seatlock-api
+      - key: JWT_ACCESS_TOKEN_TTL
+        value: PT2H
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://seatlock.vercel.app
+      - key: HOLD_TTL_SECONDS
+        value: "120"
+      - key: HOLD_EXPIRY_SWEEP_MS
+        value: "5000"
