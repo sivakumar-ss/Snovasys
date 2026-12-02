@@ -134,7 +134,7 @@ export function RegisterPage() {
 
       <p className="mt-4 flex items-start justify-center gap-1.5 text-center text-[0.6875rem] leading-relaxed text-ink-400">
         <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-        Passwords are hashed with BCrypt. Sessions use signed JWTs and this preview never charges a card.
+        Passwords are hashed with BCrypt. Sessions use signed JWTs and this demo never charges a card.
       </p>
 
       <p className="mt-7 text-center text-sm text-ink-500">

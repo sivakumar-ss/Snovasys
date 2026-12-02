@@ -114,7 +114,7 @@ export function SiteFooter() {
                 </>
               ) : null}
               <li>
-                <span className="text-sm text-cream-200/50">Reservation engine: in progress</span>
+                <span className="text-sm text-cream-200/50">Reservations: live</span>
               </li>
             </ul>
           </div>
@@ -122,7 +122,7 @@ export function SiteFooter() {
 
         <div className="mt-12 flex flex-col gap-3 border-t border-cream-50/10 pt-6 text-xs text-cream-200/40 sm:flex-row sm:items-center sm:justify-between">
           <p>© {CURRENT_YEAR} SeatLock. Built for the hackathon, designed for the rush.</p>
-          <p>Preview release · Booking flow intentionally not enabled</p>
+          <p>Holds · Bookings · Automatic expiry</p>
         </div>
       </div>
     </footer>

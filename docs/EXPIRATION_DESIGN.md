@@ -21,18 +21,28 @@ uses `status = 'ACTIVE' AND expires_at > now()`.
 
 ## Lazy expiration
 
-Event availability reads and booking attempts call
-`holdRepository.expireOverdue(eventId, now)` before computing usage, so an
-expired hold cannot remain reserved merely because the scheduler has not run.
+Mutation paths expire overdue holds for the event while holding the event lock:
+
+- Hold creation (`HoldService.createHold`)
+- Booking confirmation (`BookingService.confirmBooking`, using PostgreSQL
+  `now()`)
+- Event update and delete (`EventService.updateEvent` / `deleteEvent`)
+
+Read paths (`GET /events`, `GET /events/{id}`, and the reconciliation audit) are
+non-mutating. They do not call `expireOverdue`; expired `ACTIVE` holds are
+already excluded by the `expires_at > now()` predicate. This means a read can
+show the correct availability even when the scheduler has not yet flipped the
+hold's status.
 
 ## Cancellation
 
-- `POST /api/holds/{holdId}/cancel` — owner only; only `ACTIVE` holds; marks
+- `POST /api/v1/holds/{holdId}/cancel` — owner only; only `ACTIVE` holds; marks
   `CANCELLED`. A confirmed hold cannot be cancelled independently; its booking
   must be cancelled instead.
-- `POST /api/bookings/{bookingId}/cancel` — owner only; marks `CANCELLED` with
-  `cancelled_at`. Repeated calls are idempotent and do not double-release
+- `POST /api/v1/bookings/{bookingId}/cancel` — owner only; marks `CANCELLED`
+  with `cancelled_at`. Repeated calls are idempotent and do not double-release
   inventory (a cancelled booking no longer counts in the `CONFIRMED` sum).
 
-All cancellation paths lock the event row first, following the same protocol as
-hold creation and booking confirmation.
+Both cancellation paths discover the event with a scalar projection, lock the
+event row first, then re-read and lock the hold or booking row. This follows the
+same event -> child lock order as hold creation, confirmation, and the sweeper.

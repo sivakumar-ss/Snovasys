@@ -43,7 +43,7 @@ export function EventCard({ event, className }: EventCardProps) {
           dot
           className="absolute right-4 top-4 border border-white/10 bg-ink-950/75 backdrop-blur"
         >
-          {event.bookingStatus === 'SOLD_OUT' ? 'Sold out' : 'Booking soon'}
+          {event.bookingStatus === 'SOLD_OUT' ? 'Sold out' : 'Book now'}
         </Badge>
 
         <div className="absolute inset-x-4 bottom-4 flex items-center gap-1.5 text-xs font-bold text-cream-50/85">

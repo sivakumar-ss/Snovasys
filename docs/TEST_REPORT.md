@@ -22,11 +22,40 @@
 | Reconciliation (8 events) | 8 | 8 | 0 | 0 | 0 | 0 |
 | Authorization (missing/invalid/expired JWT) | 3 | 0 | 3 (401) | 0 | 0 | 0 |
 
+## Documentation-pass smoke check
+
+A smaller smoke check was run on 2026-12-02 against the local PostgreSQL
+instance (port `55432`) and the backend on port `8081`:
+
+| Check | Result |
+| --- | --- |
+| Anonymous `GET /api/v1/events?size=3` | `200`, 3 items returned |
+| Anonymous `GET /api/v1/users/me` | `401` |
+| Create hold for 1 seat | `201`, availability decreased by 1 |
+| Confirm without `Idempotency-Key` | `400` |
+| Confirm with key, then retry with the same key | Same booking id and reference returned |
+| Cancel booking | `200`, availability restored |
+| Hold cancelled through hold endpoint | `200`, status `CANCELLED` |
+| Expired hold (expiry moved into the past) | Availability restored immediately; confirm returned `409`; sweeper changed status to `EXPIRED` |
+| Cross-user hold confirm/cancel | `403` for both |
+| Event delete after a cancelled booking left booking history | `409`, message `Event cannot be deleted while booking history exists.` |
+| Admin reconciliation | 9 events, 0 mismatches |
+
+This smoke check did not re-run the 100-request last-seat concurrency test; that
+result remains the earlier manual audit result in the table above.
+
 ## Automated tests
 
-- `JwtServiceTest`: 4 tests, all pass (includes expired-token rejection).
-- `SeatLockApiIntegrationTest`: 6 tests, skipped (Docker unavailable).
-- `InventoryConcurrencyIntegrationTest`: 7 tests, skipped (Docker unavailable); compiles successfully.
+Latest `./mvnw test` run in this environment (Docker unavailable):
+
+- `JwtServiceTest`: 5 tests, all pass (includes expired-token rejection).
+- `SeatLockApiIntegrationTest`: 7 tests, skipped (Docker unavailable).
+- `InventoryConcurrencyIntegrationTest`: 6 tests, skipped (Docker unavailable); compiles successfully.
+- Total: 18 tests run, 5 passed, 0 failed, 13 skipped.
+
+The integration tests are annotated with
+`@Testcontainers(disabledWithoutDocker = true)`. They were not executed in this
+environment and are not claimed as passed.
 
 ## Conclusion
 

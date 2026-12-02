@@ -33,24 +33,24 @@ export const options = {
   summaryTrendStats: ['avg', 'min', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
 }
 
-function getEventSlugs() {
+function getEventIds() {
   const response = http.get(`${BASE_URL}/events?size=6`, { tags: { name: 'GET /events', scenario: 'browse' } })
   check(response, {
     'browse: event list returns 200': (result) => result.status === 200,
     'browse: event list has content': (result) => (result.json('data.content') || []).length > 0,
   })
-  return (response.json('data.content') || []).map((event) => event.slug)
+  return (response.json('data.content') || []).map((event) => event.id)
 }
 
 export function browse() {
-  const slugs = getEventSlugs()
-  if (slugs.length === 0) {
+  const eventIds = getEventIds()
+  if (eventIds.length === 0) {
     return
   }
 
-  const slug = slugs[Math.floor(Math.random() * slugs.length)]
-  const detail = http.get(`${BASE_URL}/events/${slug}`, {
-    tags: { name: 'GET /events/{slug}', scenario: 'browse' },
+  const eventId = eventIds[Math.floor(Math.random() * eventIds.length)]
+  const detail = http.get(`${BASE_URL}/events/${eventId}`, {
+    tags: { name: 'GET /events/{id}', scenario: 'browse' },
   })
 
   check(detail, {
@@ -67,7 +67,7 @@ export function auth() {
 
   const register = http.post(
     `${BASE_URL}/auth/register`,
-    JSON.stringify({ firstName: 'Load', lastName: `Tester${__VU}`, email, password }),
+    JSON.stringify({ name: `Load Tester ${__VU}`, email, password }),
     { headers, tags: { name: 'POST /auth/register', scenario: 'auth' } },
   )
   check(register, {

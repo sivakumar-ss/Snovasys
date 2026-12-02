@@ -1,32 +1,32 @@
-# React + TypeScript + Vite
+# SeatLock Web
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React 19 + TypeScript + Vite frontend for SeatLock.
 
-Currently, two official plugins are available:
+## Development
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+cp .env.example .env.local
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+The app runs at `http://localhost:5173` and expects the API at the URL in
+`VITE_API_BASE_URL` (default `http://localhost:8080/api/v1`).
+
+## Quality gates
+
+```bash
+npm run typecheck
+npm run lint
+npm run build
+```
+
+`npm run build` runs `tsc -b` before the Vite production build. The current
+bundle emits Vite's chunk-size warning for the main chunk; it is a warning, not
+a failure.
+
+## Project documentation
+
+- [`../README.md`](../README.md) — setup, API overview, testing, deployment
+- [`../API_DOCUMENTATION.md`](../API_DOCUMENTATION.md) — endpoint reference
+- [`../INVENTORY_DESIGN.md`](../INVENTORY_DESIGN.md) — concurrency and hold design

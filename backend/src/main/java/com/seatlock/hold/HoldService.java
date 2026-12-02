@@ -84,7 +84,21 @@ public class HoldService {
 
     @Transactional
     public Hold cancelHold(UUID holdId, UUID userId) {
-        Hold hold = holdRepository.findById(holdId)
+        // Discover the event without loading the hold into the persistence
+        // context, then follow the event -> hold lock order used by confirmation
+        // and the expiration sweeper.
+        var target = holdRepository.findLockTargetById(holdId)
+                .orElseThrow(() -> new ResourceNotFoundException("Hold was not found."));
+        if (!target.getUserId().equals(userId)) {
+            throw new ApiException(ErrorCode.FORBIDDEN, "You cannot cancel this hold.");
+        }
+
+        // Lock the event row per the inventory protocol, then re-read the hold
+        // under the lock so a concurrent confirmation cannot slip through.
+        eventRepository.findByIdForUpdate(target.getEventId())
+                .orElseThrow(() -> new ResourceNotFoundException("Event was not found."));
+
+        Hold hold = holdRepository.findByIdForUpdate(holdId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hold was not found."));
         if (!hold.getUserId().equals(userId)) {
             throw new ApiException(ErrorCode.FORBIDDEN, "You cannot cancel this hold.");
@@ -92,10 +106,6 @@ public class HoldService {
         if (hold.getStatus() != HoldStatus.ACTIVE) {
             throw new ApiException(ErrorCode.CONFLICT, "Only active holds can be cancelled.");
         }
-
-        // Lock the event row per the inventory protocol.
-        eventRepository.findByIdForUpdate(hold.getEventId())
-                .orElseThrow(() -> new ResourceNotFoundException("Event was not found."));
 
         hold.markCancelled();
         return holdRepository.save(hold);

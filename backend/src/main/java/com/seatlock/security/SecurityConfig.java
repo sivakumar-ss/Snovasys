@@ -58,6 +58,10 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 						.requestMatchers("/api/v1/auth/register", "/api/v1/auth/login",
 								"/api/auth/register", "/api/auth/login").permitAll()
+						// Event discovery is public. Creating, updating and deleting
+						// events is still protected by authentication and @PreAuthorize.
+						.requestMatchers(HttpMethod.GET, "/api/v1/events", "/api/v1/events/**",
+								"/api/events", "/api/events/**").permitAll()
 						.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
 						.requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
 						.requestMatchers("/error").permitAll()

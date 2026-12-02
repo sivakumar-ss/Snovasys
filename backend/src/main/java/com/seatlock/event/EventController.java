@@ -45,9 +45,10 @@ public class EventController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "9") int size,
             @RequestParam(required = false) String q,
+            @RequestParam(required = false) String city,
             @RequestParam(required = false, defaultValue = "date") String sortBy,
             @RequestParam(required = false, defaultValue = "asc") String direction) {
-        var result = eventService.listEvents(page, size, q, sortBy, direction);
+        var result = eventService.listEvents(page, size, q, city, sortBy, direction);
         PageResponse<EventSummaryResponse> pageResponse = new PageResponse<>(
                 result.getContent(), result.getNumber(), result.getSize(),
                 result.getTotalElements(), result.getTotalPages(),

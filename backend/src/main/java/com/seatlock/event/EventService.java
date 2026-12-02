@@ -39,13 +39,18 @@ public class EventService {
         this.bookingRepository = bookingRepository;
     }
 
-    public Page<EventSummaryResponse> listEvents(int page, int size, String q, String sortBy, String direction) {
+    public Page<EventSummaryResponse> listEvents(int page, int size, String q, String city,
+            String sortBy, String direction) {
         Sort sort = buildSort(sortBy, direction);
         List<Event> all = eventRepository.findAll(sort);
+        String query = q == null ? null : q.trim().toLowerCase();
+        String cityFilter = city == null ? null : city.trim().toLowerCase();
         List<Event> filtered = all.stream()
-                .filter(e -> q == null || q.isBlank()
-                        || e.getName().toLowerCase().contains(q.toLowerCase())
-                        || (e.getVenue() != null && e.getVenue().toLowerCase().contains(q.toLowerCase())))
+                .filter(e -> query == null || query.isBlank()
+                        || e.getName().toLowerCase().contains(query)
+                        || (e.getVenue() != null && e.getVenue().toLowerCase().contains(query)))
+                .filter(e -> cityFilter == null || cityFilter.isBlank()
+                        || (e.getVenue() != null && e.getVenue().toLowerCase().contains(cityFilter)))
                 .collect(Collectors.toList());
 
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.max(size, 1));
@@ -84,14 +89,18 @@ public class EventService {
 
     @Transactional
     public EventDetailResponse updateEvent(UUID id, CreateEventRequest request, AuthenticatedUser principal) {
-        Event event = eventRepository.findById(id)
+        // Capacity is inventory, so every capacity change follows the same
+        // event-level lock protocol as hold creation and booking confirmation.
+        Event event = eventRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Event was not found."));
 
         if (!event.getCreatedBy().equals(principal.id()) && principal.role() != Role.ADMIN) {
             throw new ApiException(ErrorCode.FORBIDDEN, "You cannot modify this event.");
         }
 
-        long used = holdRepository.sumActiveHoldQuantity(event.getId(), Instant.now())
+        Instant now = Instant.now();
+        holdRepository.expireOverdue(event.getId(), now);
+        long used = holdRepository.sumActiveHoldQuantity(event.getId(), now)
                 + bookingRepository.sumConfirmedBookingQuantity(event.getId());
 
         if (request.capacity() < used) {
@@ -113,19 +122,27 @@ public class EventService {
 
     @Transactional
     public void deleteEvent(UUID id, AuthenticatedUser principal) {
-        Event event = eventRepository.findById(id)
+        // Lock the event row so a concurrent hold/confirmation cannot appear
+        // between the usage check and the delete.
+        Event event = eventRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Event was not found."));
 
         if (!event.getCreatedBy().equals(principal.id()) && principal.role() != Role.ADMIN) {
             throw new ApiException(ErrorCode.FORBIDDEN, "You cannot delete this event.");
         }
 
-        long used = holdRepository.sumActiveHoldQuantity(event.getId(), Instant.now())
+        Instant now = Instant.now();
+        holdRepository.expireOverdue(event.getId(), now);
+        long used = holdRepository.sumActiveHoldQuantity(event.getId(), now)
                 + bookingRepository.sumConfirmedBookingQuantity(event.getId());
 
         if (used > 0) {
             throw new ApiException(ErrorCode.CONFLICT,
                     "Event cannot be deleted while it has active holds or confirmed bookings.");
+        }
+        if (bookingRepository.existsByEventId(event.getId())) {
+            throw new ApiException(ErrorCode.CONFLICT,
+                    "Event cannot be deleted while booking history exists.");
         }
 
         eventRepository.delete(event);
@@ -133,8 +150,8 @@ public class EventService {
 
     public long availableQuantity(Event event) {
         Instant now = Instant.now();
-        // Lazy expiration: mark overdue holds expired on read.
-        holdRepository.expireOverdue(event.getId(), now);
+        // Reads stay non-mutating. Expired ACTIVE holds are already excluded by
+        // the expiresAt > now predicate; the scheduler flips their status later.
         long used = holdRepository.sumActiveHoldQuantity(event.getId(), now)
                 + bookingRepository.sumConfirmedBookingQuantity(event.getId());
         return Math.max(0, event.getCapacity() - used);

@@ -3,8 +3,8 @@
 ## Overview
 
 SeatLock stores its data in PostgreSQL. Schema evolution is managed with
-Flyway (`backend/src/main/resources/db/migration`). Every migration is
-idempotent in intent and runs inside a transaction where PostgreSQL allows it.
+Flyway (`backend/src/main/resources/db/migration`). Flyway applies each
+versioned migration once and records it in `flyway_schema_history`.
 
 The schema is intentionally small and normalized: **events hold capacity, holds
 reserve seats, bookings confirm them, and idempotency keys make booking retries
@@ -98,10 +98,12 @@ Idempotency store for booking requests.
 | `booking_id` | `uuid` | FK to `bookings.id` (`on delete set null`). |
 | `created_at` | `timestamptz` | Creation time. |
 
-**Purpose:** makes `POST /bookings` safe to retry. A repeated request with the
-same `(user_id, idempotency_key)` returns the original booking instead of
-creating a duplicate. `request_hash` rejects reusing a key with a different
-payload.
+**Purpose:** makes booking confirmation safe to retry. The primary endpoint is
+`POST /api/v1/holds/{holdId}/confirm` with an `Idempotency-Key` header. A
+repeated request with the same `(user_id, idempotency_key)` returns the original
+booking instead of creating a duplicate. `request_hash` rejects reusing a key
+with a different request. The legacy `POST /api/v1/bookings` body-based endpoint
+uses the same store.
 
 ## Relationships
 
@@ -166,13 +168,16 @@ be preserved (bookings, events.created_by).
 **Strategy: event-level row locking.**
 
 1. Every operation that changes inventory (create hold, confirm booking, cancel
-   booking, expire hold) runs inside a single database transaction.
-2. The first statement of the transaction locks the event row:
+   hold or booking, expire a hold, change event capacity, delete an event) runs
+   inside a single database transaction.
+2. Before computing or mutating inventory, the transaction locks the event row:
    ```sql
    select id, capacity from events where id = $1 for update;
    ```
-   This serializes all inventory-changing operations for that event at the
-   database level. No frontend check and no Java `synchronized` is involved.
+   Some paths first read a scalar projection to discover the event id; the lock
+   is still taken before the capacity check and before any write. This
+   serializes all inventory-changing operations for that event at the database
+   level. No frontend check and no Java `synchronized` is involved.
 3. Within the same transaction, compute used seats:
    ```sql
    select coalesce(sum(quantity), 0)
@@ -206,8 +211,9 @@ Expired holds are excluded from inventory in two ways:
   `expires_at > now()` predicate, so a stale hold can never inflate usage
   before the reaper runs.
 
-The `event_inventory` view encodes both rules and is used for reads and for the
-reaper's batch update.
+The `event_inventory` view encodes both rules for SQL reporting and manual
+inspection. The application services compute their inventory sums directly
+through repository queries; they do not read the view on the API request path.
 
 ### Idempotency
 
@@ -233,20 +239,33 @@ The Java layer uses JPA pessimistic locking to issue `SELECT ... FOR UPDATE`:
 Optional<Event> findByIdForUpdate(UUID id);
 ```
 
-`HoldService` and `BookingService` are `@Transactional` and call
-`findByIdForUpdate` as their first statement, then perform the capacity check and
-write. No method uses `synchronized` and no check happens in the frontend.
+`HoldService`, `BookingService`, and `EventService` are `@Transactional`. The
+hold/booking cancellation and confirmation paths first read a scalar projection
+containing `user_id` and `event_id`, then lock the event row, then re-read the
+hold or booking with `findByIdForUpdate`. The projection avoids putting a stale
+entity in the persistence context while the transaction waits for the lock.
+Hold creation and event capacity changes lock the event row directly. No method
+uses `synchronized` and no check happens in the frontend.
 
-## Reaper
+## Sweeper
 
-A scheduled job (not part of this migration) periodically runs:
+`HoldExpirationScheduler` runs every `app.hold.expiry-sweep-ms` (default 5000 ms)
+and calls `HoldService.expireStaleHolds`. For each sweep:
 
-```sql
-update holds
-set status = 'EXPIRED', updated_at = now()
-where status = 'ACTIVE'
-  and expires_at <= now();
-```
+1. Find `ACTIVE` holds with `expires_at <= now()`.
+2. Group them by `event_id`.
+3. Lock each event row with `select ... for update`.
+4. Re-read each hold under the lock and re-check its status and expiry.
+5. Run a conditional update:
+   ```sql
+   update holds
+   set status = 'EXPIRED', updated_at = now()
+   where id = $1
+     and status = 'ACTIVE'
+     and expires_at <= now();
+   ```
 
-Because expired holds are also excluded by the time predicate, the system stays
-correct even between reaper runs.
+The conditional update makes concurrent sweepers idempotent: only the instance
+that flips a row from `ACTIVE` to `EXPIRED` counts. Because expired holds are
+also excluded by the time predicate, the system stays correct even between
+sweeper runs.

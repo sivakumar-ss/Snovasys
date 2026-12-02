@@ -33,7 +33,7 @@ export function AccountPage() {
             Good to see you, <em className="font-display font-normal italic text-flame-400">{user.name.split(' ')[0]}.</em>
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-cream-200/55">
-            Your profile is live and your session is secured. The reservation engine is the next part of the story.
+            Your profile is live and your session is secured. Your holds and bookings are ready when you are.
           </p>
         </div>
       </section>
@@ -48,7 +48,9 @@ export function AccountPage() {
                   <h2 className="text-2xl font-extrabold tracking-[-0.04em] text-ink-950">
                     {user.name}
                   </h2>
-                  <Badge variant="accent">{user.role === 'ADMIN' ? 'Admin' : 'Member'}</Badge>
+                  <Badge variant="accent">
+                    {user.role === 'ADMIN' ? 'Admin' : user.role === 'ORGANIZER' ? 'Organizer' : 'Member'}
+                  </Badge>
                 </div>
                 <p className="mt-1 truncate text-sm text-ink-500">{user.email}</p>
               </div>
@@ -97,9 +99,10 @@ export function AccountPage() {
               <p className="mt-4 text-[0.625rem] font-extrabold uppercase tracking-[0.14em] text-ink-950/55">
                 Reservations
               </p>
-              <h2 className="mt-1 text-xl font-extrabold tracking-[-0.035em]">Nothing held yet.</h2>
+              <h2 className="mt-1 text-xl font-extrabold tracking-[-0.035em]">Reserve in seconds.</h2>
               <p className="mt-2 text-xs leading-relaxed text-ink-900/65">
-                The concurrency-safe hold and booking flow is the next milestone. Your future holds will appear here.
+                Create a short-lived hold from any event. Active holds and confirmed bookings appear in your
+                dashboard.
               </p>
               <Link
                 to="/events"

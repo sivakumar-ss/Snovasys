@@ -100,7 +100,7 @@ export function EventDetailPage() {
           />
           <div className="absolute inset-x-0 top-0 flex items-start justify-between p-5 sm:p-7">
             <Badge variant="light" className="bg-cream-50/95 text-ink-950 backdrop-blur">
-              Preview · booking soon
+              Live reservations
             </Badge>
             <Badge variant="dark" dot className="border border-white/10 bg-ink-950/60 backdrop-blur">
               {event.availableQuantity.toLocaleString()} seats tracked
@@ -177,11 +177,11 @@ export function EventDetailPage() {
               </li>
               <li className="flex gap-2">
                 <span className="mt-1 size-1.5 shrink-0 rounded-full bg-flame-500" aria-hidden="true" />
-                Reservations are not enabled yet in the UI; this preview does not charge or hold seats.
+                Reserving seats creates a short-lived hold; confirm it before the countdown ends.
               </li>
               <li className="flex gap-2">
                 <span className="mt-1 size-1.5 shrink-0 rounded-full bg-flame-500" aria-hidden="true" />
-                The reservation engine will use short-lived holds and idempotent booking confirmation.
+                Holds expire automatically and release their seats back to the event.
               </li>
               <li className="flex gap-2">
                 <span className="mt-1 size-1.5 shrink-0 rounded-full bg-flame-500" aria-hidden="true" />
@@ -206,7 +206,7 @@ export function EventDetailPage() {
                 </Badge>
               </div>
               <p className="mt-2 text-xs leading-relaxed text-ink-500">
-                Counts refresh from the same inventory the booking engine will use.
+                Counts refresh from the same inventory the booking engine uses.
               </p>
             </div>
 
@@ -246,8 +246,8 @@ export function EventDetailPage() {
               <div className="flex items-start gap-2.5 text-xs leading-relaxed text-ink-500">
                 <LockKeyhole className="mt-0.5 size-4 shrink-0 text-ink-600" aria-hidden="true" />
                 <p>
-                  <strong className="font-extrabold text-ink-800">Reservations open soon.</strong> The concurrency-safe
-                  hold flow is the next milestone. You can browse every live count today.
+                  <strong className="font-extrabold text-ink-800">Reservations are live.</strong> Create a hold, then
+                  confirm before the countdown ends. Your seats are locked while the hold is active.
                 </p>
               </div>
             </div>
@@ -255,7 +255,7 @@ export function EventDetailPage() {
 
           <div className="mt-4 flex items-center justify-center gap-2 text-[0.6875rem] font-semibold text-ink-400">
             <Users className="size-3.5" aria-hidden="true" />
-            No card required · Preview inventory
+            No card required · Live inventory
           </div>
         </aside>
       </section>

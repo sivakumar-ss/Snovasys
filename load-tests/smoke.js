@@ -24,10 +24,11 @@ export default function () {
   const events = list.json('data.content') || []
   if (events.length > 0) {
     const event = events[Math.floor(Math.random() * events.length)]
-    const detail = http.get(`${BASE_URL}/events/${event.slug}`, { tags: { name: 'GET /events/{slug}' } })
+    const detail = http.get(`${BASE_URL}/events/${event.id}`, { tags: { name: 'GET /events/{id}' } })
     check(detail, {
       'event detail returns 200': (response) => response.status === 200,
-      'event detail exposes ticket types': (response) => Array.isArray(response.json('data.ticketTypes')),
+      'event detail exposes capacity': (response) => response.json('data.capacity') > 0,
+      'event detail exposes availability': (response) => response.json('data.availableQuantity') >= 0,
     })
   }
 

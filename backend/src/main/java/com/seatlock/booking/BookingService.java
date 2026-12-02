@@ -43,20 +43,25 @@ public class BookingService {
 
     @Transactional
     public Booking cancelBooking(UUID bookingId, UUID userId) {
-        Booking booking = bookingRepository.findById(bookingId)
+        // Discover the event without loading the booking into the persistence
+        // context, then lock event -> booking.
+        var target = bookingRepository.findLockTargetById(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking was not found."));
+        if (!target.getUserId().equals(userId)) {
+            throw new ApiException(ErrorCode.FORBIDDEN, "You cannot cancel this booking.");
+        }
+
+        eventRepository.findByIdForUpdate(target.getEventId())
+                .orElseThrow(() -> new ResourceNotFoundException("Event was not found."));
+
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking was not found."));
         if (!booking.getUserId().equals(userId)) {
             throw new ApiException(ErrorCode.FORBIDDEN, "You cannot cancel this booking.");
         }
         if (booking.getStatus() == BookingStatus.CANCELLED) {
-            // Idempotent: already cancelled, release nothing again.
             return booking;
         }
-
-        // Lock the event row per the inventory protocol.
-        eventRepository.findByIdForUpdate(booking.getEventId())
-                .orElseThrow(() -> new ResourceNotFoundException("Event was not found."));
-
         if (booking.getStatus() != BookingStatus.CONFIRMED) {
             throw new ApiException(ErrorCode.CONFLICT, "Only confirmed bookings can be cancelled.");
         }
@@ -83,17 +88,25 @@ public class BookingService {
 
         String requestHash = sha256(holdId.toString() + ":" + userId.toString() + ":confirm-booking");
 
-        // Lock the hold row.
-        Hold hold = holdRepository.findByIdForUpdate(holdId)
+        // Discover the event without loading the hold into the persistence
+        // context, then follow the event -> hold lock order used by hold
+        // creation, cancellation and the expiration sweeper.
+        var target = holdRepository.findLockTargetById(holdId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hold was not found."));
-
-        if (!hold.getUserId().equals(userId)) {
+        if (!target.getUserId().equals(userId)) {
             throw new ApiException(ErrorCode.FORBIDDEN, "This hold does not belong to you.");
         }
 
         // Lock the event row to serialize inventory changes for this event.
-        eventRepository.findByIdForUpdate(hold.getEventId())
+        eventRepository.findByIdForUpdate(target.getEventId())
                 .orElseThrow(() -> new ResourceNotFoundException("Event was not found."));
+
+        // Re-read the hold under the event lock.
+        Hold hold = holdRepository.findByIdForUpdate(holdId)
+                .orElseThrow(() -> new ResourceNotFoundException("Hold was not found."));
+        if (!hold.getUserId().equals(userId)) {
+            throw new ApiException(ErrorCode.FORBIDDEN, "This hold does not belong to you.");
+        }
 
         // Lazy expiration for this event.
         Instant dbNow = holdRepository.databaseNow();

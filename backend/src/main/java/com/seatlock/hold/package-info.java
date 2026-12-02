@@ -1,14 +1,9 @@
 /**
- * Reservation holds are intentionally not implemented in the current
- * milestone.
+ * Short-lived seat reservations and their expiry.
  *
- * The future hold workflow will:
- * <ul>
- *   <li>create a short-lived hold against one or more ticket types,</li>
- *   <li>reserve inventory with a single conditional update using the
- *       {@code version} column in {@code ticket_inventory},</li>
- *   <li>publish expiry events so held inventory is released exactly once, and</li>
- *   <li>convert a valid hold into a booking in the same transaction.</li>
- * </ul>
+ * Holds are quantity-based. Every inventory mutation locks the event row before
+ * computing usage; expired {@code ACTIVE} holds are excluded by the
+ * {@code expires_at > now()} predicate, and a scheduled sweeper flips overdue
+ * holds to {@code EXPIRED}.
  */
 package com.seatlock.hold;

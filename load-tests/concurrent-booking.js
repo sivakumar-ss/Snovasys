@@ -31,16 +31,23 @@ export default function () {
     { headers: { 'Content-Type': 'application/json' } },
   )
 
-  if (login.status !== 200) {
-    // Try register once.
+  let token = login.status === 200 ? login.json('data.accessToken') : null
+
+  if (!token) {
+    // Create the shared load-test account, then log in again for a token.
     http.post(
       `${BASE_URL}/auth/register`,
       JSON.stringify({ name: 'Load Tester', email, password }),
       { headers: { 'Content-Type': 'application/json' } },
     )
+    const retry = http.post(
+      `${BASE_URL}/auth/login`,
+      JSON.stringify({ email, password }),
+      { headers: { 'Content-Type': 'application/json' } },
+    )
+    token = retry.status === 200 ? retry.json('data.accessToken') : null
   }
 
-  const token = login.status === 200 ? login.json('data.accessToken') : null
   if (!token) {
     sleep(0.5)
     return

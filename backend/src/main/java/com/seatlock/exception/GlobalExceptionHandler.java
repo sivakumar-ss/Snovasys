@@ -14,6 +14,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -85,6 +86,13 @@ public class GlobalExceptionHandler {
 			HttpServletRequest request) {
 		return build(ErrorCode.BAD_REQUEST,
 				"Required parameter '%s' is missing.".formatted(exception.getParameterName()), List.of(), request);
+	}
+
+	@ExceptionHandler(MissingRequestHeaderException.class)
+	public ResponseEntity<ErrorResponse> handleMissingHeader(MissingRequestHeaderException exception,
+			HttpServletRequest request) {
+		return build(ErrorCode.BAD_REQUEST,
+				"Required header '%s' is missing.".formatted(exception.getHeaderName()), List.of(), request);
 	}
 
 	@ExceptionHandler(HttpRequestMethodNotSupportedException.class)

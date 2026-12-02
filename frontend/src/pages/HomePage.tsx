@@ -42,8 +42,7 @@ const steps = [
     icon: TicketCheck,
     title: 'Reserve without the race',
     description:
-      'The concurrency-safe hold flow is the next milestone. Today you are exploring the same live inventory model it will use.',
-    upcoming: true,
+      'Create a short-lived hold, watch the countdown, and confirm before it expires. Inventory is locked in PostgreSQL.',
   },
 ]
 
@@ -74,7 +73,7 @@ export function HomePage() {
                 <span className="relative inline-flex size-2 rounded-full bg-flame-400" />
               </span>
               <span className="text-[0.625rem] font-extrabold uppercase tracking-[0.16em] text-cream-200/80">
-                Hackathon preview · reservations opening soon
+                Hackathon build · live reservations
               </span>
             </div>
 
@@ -132,8 +131,8 @@ export function HomePage() {
         <div className="relative border-t border-cream-50/10">
           <div className="shell grid divide-y divide-cream-50/10 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
             {[
-              { value: eventCount ? String(eventCount).padStart(2, '0') : '06', label: 'Events in the preview' },
-              { value: '15', label: 'Ticket categories' },
+              { value: eventCount ? String(eventCount).padStart(2, '0') : '06', label: 'Events live' },
+              { value: '120s', label: 'Hold window' },
               { value: '100%', label: 'Inventory from one source' },
             ].map((stat) => (
               <div key={stat.label} className="flex items-baseline gap-3 py-5 sm:justify-center sm:py-6">
@@ -210,7 +209,7 @@ export function HomePage() {
                 <br className="hidden sm:block" /> without the refresh-and-pray.
               </>
             }
-            description="A deliberately simple path today. The reservation engine slots into step three without changing how browsing works."
+            description="Browse the live catalog, lock seats with a short-lived hold, and confirm before the countdown ends."
           />
 
           <div className="mt-10 grid gap-4 lg:grid-cols-3">
@@ -227,11 +226,6 @@ export function HomePage() {
                 </div>
                 <h3 className="mt-6 text-lg font-extrabold tracking-tight text-ink-950">{step.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-ink-500">{step.description}</p>
-                {step.upcoming ? (
-                  <Badge variant="accent" dot className="mt-5 w-fit">
-                    Next milestone
-                  </Badge>
-                ) : null}
               </div>
             ))}
           </div>
@@ -259,7 +253,7 @@ export function HomePage() {
               </p>
               <div className="mt-7 inline-flex items-center gap-2 rounded-full border border-cream-50/10 bg-cream-50/5 px-3 py-1.5 text-[0.625rem] font-extrabold uppercase tracking-[0.12em] text-cream-200/55">
                 <LockKeyhole className="size-3 text-sage-300" aria-hidden="true" />
-                Reservation flow intentionally not enabled
+                Reservation flow enabled
               </div>
             </div>
 
@@ -269,7 +263,7 @@ export function HomePage() {
                   icon: Database,
                   title: 'One source of truth',
                   description:
-                    'Availability is derived from ticket_inventory rows, not a cached number on a marketing page.',
+                    'Availability is derived from event capacity, active holds and confirmed bookings — never a cached counter.',
                   status: 'Live now',
                   variant: 'success' as const,
                 },
@@ -277,17 +271,17 @@ export function HomePage() {
                   icon: LockKeyhole,
                   title: 'No overselling, by design',
                   description:
-                    'Capacity checks live in the database. Versioned inventory rows are ready for atomic hold updates.',
-                  status: 'Schema ready',
-                  variant: 'outline' as const,
+                    'Every inventory change locks the event row in PostgreSQL with SELECT ... FOR UPDATE.',
+                  status: 'Live now',
+                  variant: 'success' as const,
                 },
                 {
                   icon: TimerReset,
                   title: 'Holds that expire cleanly',
                   description:
-                    'Short-lived reservations and automatic release are the next milestone. The data model is already prepared.',
-                  status: 'Coming next',
-                  variant: 'accent' as const,
+                    'Short-lived holds expire automatically and are excluded from availability immediately.',
+                  status: 'Live now',
+                  variant: 'success' as const,
                 },
               ].map((item) => (
                 <div
@@ -300,12 +294,7 @@ export function HomePage() {
                   <div>
                     <div className="flex flex-wrap items-center gap-2.5">
                       <h3 className="text-sm font-extrabold text-cream-50">{item.title}</h3>
-                      <Badge
-                        variant={item.variant}
-                        className={item.variant === 'outline' ? 'border-cream-50/15 text-cream-200/60' : ''}
-                      >
-                        {item.status}
-                      </Badge>
+                      <Badge variant={item.variant}>{item.status}</Badge>
                     </div>
                     <p className="mt-1.5 text-sm leading-relaxed text-cream-200/50">{item.description}</p>
                   </div>
@@ -328,8 +317,8 @@ export function HomePage() {
                 When the doors open, be first in line.
               </h2>
               <p className="mt-4 max-w-xl text-sm leading-relaxed text-ink-900/70">
-                Create an account now and explore the live catalog. Reservations are coming in the next milestone,
-                built on the same concurrency-safe inventory you can see today.
+                Create an account, reserve seats with a short-lived hold, and confirm before the countdown ends —
+                all backed by the same concurrency-safe inventory.
               </p>
             </div>
             <div className="flex shrink-0 flex-col gap-2.5 sm:flex-row">

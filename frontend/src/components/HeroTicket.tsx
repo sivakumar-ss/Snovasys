@@ -13,7 +13,7 @@ export function HeroTicket() {
           <div className="flex items-center justify-between bg-flame-500 px-6 py-4">
             <Logo size="sm" accent="inherit" />
             <span className="rounded-full border border-ink-950/20 px-2.5 py-1 text-[0.5625rem] font-extrabold uppercase tracking-[0.16em]">
-              Preview pass
+              Live pass
             </span>
           </div>
 

@@ -17,10 +17,23 @@ import jakarta.persistence.QueryHint;
 
 public interface HoldRepository extends JpaRepository<Hold, UUID> {
 
+    interface HoldLockTarget {
+        UUID getUserId();
+        UUID getEventId();
+    }
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "3000"))
     @Query("select h from Hold h where h.id = :id")
     Optional<Hold> findByIdForUpdate(@Param("id") UUID id);
+
+    /**
+     * Scalar projection used to discover the event to lock without putting the
+     * hold entity in the persistence context (which could return stale state
+     * after a concurrent confirmation).
+     */
+    @Query("select h.userId as userId, h.eventId as eventId from Hold h where h.id = :id")
+    Optional<HoldLockTarget> findLockTargetById(@Param("id") UUID id);
 
     @Query(value = "select now()", nativeQuery = true)
     Instant databaseNow();

@@ -26,8 +26,8 @@ export function AuthLayout() {
             <em className="font-display font-normal italic tracking-[-0.02em] text-flame-400">actually</em> get.
           </blockquote>
           <p className="mt-6 max-w-md text-sm leading-relaxed text-cream-200/60">
-            SeatLock is building the reservation flow around atomic inventory and short-lived holds. No overselling,
-            no phantom seats, no refresh-and-pray.
+            SeatLock runs reservations on atomic inventory and short-lived holds. No overselling, no phantom seats,
+            no refresh-and-pray.
           </p>
 
           <div className="mt-10 grid grid-cols-2 gap-3">
@@ -49,8 +49,8 @@ export function AuthLayout() {
         </div>
 
         <div className="relative flex items-center justify-between border-t border-cream-50/10 pt-6 text-[0.6875rem] font-bold uppercase tracking-wider text-cream-200/35">
-          <span>SeatLock preview</span>
-          <span>Reservations opening soon</span>
+          <span>SeatLock</span>
+          <span>Reservations live</span>
         </div>
       </aside>
 
@@ -73,7 +73,7 @@ export function AuthLayout() {
         </div>
 
         <p className="text-center text-[0.6875rem] leading-relaxed text-ink-400">
-          Preview build · The reservation engine is not enabled yet.
+          Secure session · Reservations enabled.
         </p>
       </main>
     </div>

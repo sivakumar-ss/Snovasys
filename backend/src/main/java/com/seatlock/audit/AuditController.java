@@ -39,7 +39,7 @@ public class AuditController {
     }
 
     @GetMapping("/reconciliation")
-    @Transactional
+    @Transactional(readOnly = true)
     @Operation(summary = "Audit inventory reconciliation for all events")
     public ResponseEntity<ApiResponse<List<ReconciliationReport>>> reconcileAll() {
         List<ReconciliationReport> reports = eventRepository.findAll().stream()
@@ -49,7 +49,7 @@ public class AuditController {
     }
 
     @GetMapping("/reconciliation/{eventId}")
-    @Transactional
+    @Transactional(readOnly = true)
     @Operation(summary = "Audit inventory reconciliation for one event")
     public ResponseEntity<ApiResponse<ReconciliationReport>> reconcileOne(
             @org.springframework.web.bind.annotation.PathVariable UUID eventId) {
@@ -60,7 +60,7 @@ public class AuditController {
 
     private ReconciliationReport reconcile(Event event) {
         java.time.Instant now = java.time.Instant.now();
-        holdRepository.expireOverdue(event.getId(), now);
+        // Read-only audit: the sum already excludes expired ACTIVE holds.
         long activeHolds = holdRepository.sumActiveHoldQuantity(event.getId(), now);
         long confirmedBookings = bookingRepository.sumConfirmedBookingQuantity(event.getId());
         long available = Math.max(0, event.getCapacity() - activeHolds - confirmedBookings);
