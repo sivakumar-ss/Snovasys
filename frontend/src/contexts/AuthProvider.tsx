@@ -68,6 +68,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (payload: LoginPayload) => {
     const response = await authService.login(payload)
+    if (!response?.accessToken) {
+      throw new Error('Authentication failed: accessToken missing from response')
+    }
     tokenStorage.setSession(response.accessToken, response.user)
     setUser(response.user)
     setStatus('authenticated')
@@ -76,6 +79,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const register = useCallback(async (payload: RegisterPayload) => {
     const response = await authService.register(payload)
+    if (!response?.accessToken) {
+      throw new Error('Registration failed: accessToken missing from response')
+    }
     tokenStorage.setSession(response.accessToken, response.user)
     setUser(response.user)
     setStatus('authenticated')
