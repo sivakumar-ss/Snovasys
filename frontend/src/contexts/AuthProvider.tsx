@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 
-import { AuthContext, type AuthStatus } from '@/contexts/auth-context'
+import { AuthContext, type AuthStatus, type AccountCreationOption } from '@/contexts/auth-context'
 import { authService } from '@/services/auth-service'
 import { AUTH_UNAUTHORIZED_EVENT } from '@/services/api'
 import type { LoginPayload, RegisterPayload, User } from '@/types/auth'
@@ -94,6 +94,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('anonymous')
   }, [])
 
+  // Determine the default account creation option based on auth status
+  const accountCreationOption: AccountCreationOption = useMemo(() => {
+    if (status === 'anonymous') {
+      return 'register-user' // Show standard registration when not authenticated
+    }
+    if (status === 'authenticated') {
+      // Check user role to determine appropriate option
+      return user?.role === 'ORGANIZER' ? 'organizer-bootstrap' : 'admin-setup'
+    }
+    return 'register-user'
+  }, [status, user?.role])
+
   const value = useMemo(
     () => ({
       user,
@@ -102,8 +114,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       register,
       logout,
+      accountCreationOption,
     }),
-    [user, status, login, register, logout],
+    [user, status, login, register, logout, accountCreationOption],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
