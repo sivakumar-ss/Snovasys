@@ -1,14 +1,13 @@
 import axios from 'axios'
 
+import { API_BASE_URL } from '@/config/api'
 import { normalizeApiError, ApiClientError } from '@/utils/api-error'
 import { tokenStorage } from '@/utils/token-storage'
 
 export const AUTH_UNAUTHORIZED_EVENT = 'seatlock:auth-unauthorized'
 
-const baseURL = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api/v1').replace(/\/+$/, '')
-
 export const api = axios.create({
-  baseURL,
+  baseURL: API_BASE_URL,
   timeout: 15_000,
   headers: {
     Accept: 'application/json',

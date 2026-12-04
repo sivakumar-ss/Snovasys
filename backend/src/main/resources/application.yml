@@ -44,6 +44,12 @@ server:
     include-stacktrace: never
 
 app:
+  bootstrap:
+    organizer:
+      enabled: ${BOOTSTRAP_ORGANIZER_ENABLED:false}
+      email: ${BOOTSTRAP_ORGANIZER_EMAIL:}
+      name: ${BOOTSTRAP_ORGANIZER_NAME:SeatLock Organizer}
+      password: ${BOOTSTRAP_ORGANIZER_PASSWORD:}
   hold:
     ttl-seconds: ${HOLD_TTL_SECONDS:120}
     expiry-sweep-ms: ${HOLD_EXPIRY_SWEEP_MS:5000}

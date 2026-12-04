@@ -100,7 +100,7 @@ It is enforced inside PostgreSQL transactions by locking the `events` row with
 | API docs | springdoc-openapi 3.2.1 / Swagger UI |
 | Testing | JUnit 5, Testcontainers 2.0.5, REST Assured 5.5.2 |
 | Load testing | k6 |
-| Frontend hosting | Vercel |
+| Frontend hosting | Render Static Site (Vercel config also included) |
 | Backend hosting | Render or Railway (Docker) |
 | Database hosting | Render PostgreSQL, Neon, or Railway PostgreSQL |
 
@@ -110,7 +110,7 @@ It is enforced inside PostgreSQL transactions by locking the `events` row with
 
 ```text
 ┌──────────────────────────────┐
-│ React + Vite (Vercel)        │
+│ React + Vite (Render)        │
 │ - public discovery           │
 │ - auth + role layouts        │
 │ - hold countdown             │
@@ -348,10 +348,11 @@ openssl rand -base64 48
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `VITE_API_BASE_URL` | `http://localhost:8080/api/v1` | Base URL of the API, including `/api/v1` |
+| `VITE_API_BASE_URL` | `http://localhost:8080/api/v1` (development only) | Base URL of the API, including `/api/v1`. Production builds require an explicit HTTPS URL and refuse localhost. |
 
-Vite bakes `VITE_*` variables into the build. After changing
-`VITE_API_BASE_URL` on Vercel, redeploy the frontend.
+Vite bakes `VITE_*` variables into the build. Production builds fail if
+`VITE_API_BASE_URL` is missing or points to localhost. After changing it on
+Render, redeploy the static site.
 
 ---
 
@@ -370,23 +371,31 @@ match the entities.
 | `V4__create_bookings.sql` | Confirmed bookings, one per hold |
 | `V5__create_idempotency_keys.sql` | Idempotency store |
 | `V6__create_inventory_view.sql` | Reporting view for live availability |
-| `V7__seed_demo_catalog.sql` | Demo organizer and six events |
+| `V7__seed_demo_catalog.sql` | Demo catalog and six events |
+| `V8__retire_demo_organizer_credentials.sql` | Retires the seeded organizer credential; demo events remain |
 
 ### Demo data note
 
-The seeded organizer (`organizer@seatlock.test`) exists only to own the demo
-events. Its password hash in `V7` is a placeholder and **does not correspond to
-a usable password**, so it cannot be used to sign in. Register a normal account
-and promote it if you need organizer access locally.
+V7 seeds six demo events owned by a demo account. V8 retires the seed's
+organizer credential: the account is demoted to `USER` and its password hash is
+replaced with a BCrypt hash of a discarded random value. It cannot be used to
+sign in, and public registration always creates `USER` accounts.
 
-To test organizer features locally, register a normal account, promote it, and
-sign in again so the JWT contains the new role:
+To provision the first organizer, use the application bootstrap:
 
-```sql
-update users set role = 'ORGANIZER' where email = 'you@example.com';
-```
+1. Register the account normally through the UI/API.
+2. Set `BOOTSTRAP_ORGANIZER_ENABLED=true` and
+   `BOOTSTRAP_ORGANIZER_EMAIL=<that account>` on the backend, then restart.
+3. The application promotes the existing account to `ORGANIZER`. Remove the
+   bootstrap variables and restart again.
 
-For admin testing:
+If the email is not registered yet, also set `BOOTSTRAP_ORGANIZER_PASSWORD`
+(8-72 characters, at least one letter and one number). The application creates
+the organizer with the configured BCrypt password encoder. Remove the password
+variable immediately after the account is created.
+
+Public registration cannot assign `ORGANIZER` or `ADMIN`. For local admin
+testing, promote an account directly:
 
 ```sql
 update users set role = 'ADMIN' where email = 'you@example.com';
@@ -606,27 +615,34 @@ See [docs/TEST_REPORT.md](docs/TEST_REPORT.md) for recorded results and
 ### Artifacts in this repository
 
 - `backend/Dockerfile` — multi-stage Maven build, non-root JRE runtime.
-- `frontend/Dockerfile` + `frontend/nginx.conf` — Vite build served by nginx
+- `frontend/Dockerfile` + `frontend/nginx.conf` — optional Vite/nginx frontend
   with SPA fallback.
-- `frontend/vercel.json` — Vercel SPA rewrites.
+- `frontend/vercel.json` — optional Vercel SPA rewrites.
 - `docker-compose.yml` — local PostgreSQL + backend + frontend.
 - `compose.yaml` — PostgreSQL-only local service.
-- `render.yaml` — Render Blueprint for a managed PostgreSQL database and the
-  backend Docker service.
+- `render.yaml` — Render Blueprint for managed PostgreSQL, the backend Docker
+  service, and the React static site.
 - `backend/src/main/resources/application-prod.yml` — production profile.
 - `backend/.env.example` and `frontend/.env.example`.
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — step-by-step guide.
 
 ### Recommended topology
 
-1. **Database:** Render PostgreSQL, Neon, or Railway PostgreSQL.
-2. **Backend:** Render or Railway Docker service built from
-   `backend/Dockerfile`; health check `/actuator/health`.
-3. **Frontend:** Vercel project with root directory `frontend` and
-   `VITE_API_BASE_URL=https://<backend>/api/v1`.
-4. Set backend `CORS_ALLOWED_ORIGINS` to the exact frontend origin.
-5. Redeploy the frontend after changing `VITE_API_BASE_URL` (it is baked in at
-   build time).
+1. **Database:** Render PostgreSQL, pinned to PostgreSQL 18.
+2. **Backend:** Render Docker web service built from `backend/Dockerfile`;
+   health check `/actuator/health`.
+3. **Frontend:** Render Static Site with root directory `frontend`, build
+   command `npm ci && npm run build`, publish directory `dist`, and a
+   `/*` → `/index.html` rewrite.
+4. Set `VITE_API_BASE_URL=https://<backend>/api/v1` in the static site's build
+   environment.
+5. Set backend `CORS_ALLOWED_ORIGINS` to the exact frontend origin, with no
+   trailing slash.
+6. Redeploy the frontend after changing `VITE_API_BASE_URL` (it is baked in at
+   build time) and redeploy the backend after changing CORS.
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the deployment order,
+organizer bootstrap, backup/recovery, and rollback procedures.
 
 ### HTTPS
 
@@ -665,7 +681,7 @@ configuration issues, not proof of a working deployment.
 After deploying, verify and record:
 
 ```text
-Frontend:  https://<your-app>.vercel.app
+Frontend:  https://<your-frontend>.onrender.com
 Backend:   https://<your-api>.onrender.com
 Health:    https://<your-api>.onrender.com/actuator/health
 Swagger:   https://<your-api>.onrender.com/swagger-ui.html
@@ -696,8 +712,8 @@ Do not treat the application as deployed until all of the following pass:
   loading events. This is fine for the demo catalog but should move to a database
   query with a `venue`/`city` column and pagination for scale.
 - Event lists are not restricted to future dates.
-- The seeded organizer cannot log in; promote a registered account for local
-  organizer testing.
+- The seeded demo account is intentionally non-privileged and cannot log in;
+  use the organizer bootstrap to provision a real organizer.
 - The legacy `POST /bookings` endpoint requires a `requestHash` field that the
   service ignores; prefer `POST /holds/{id}/confirm`.
 - There is no refresh-token rotation, token revocation list, or rate limiting.

@@ -11,7 +11,13 @@ npm run dev
 ```
 
 The app runs at `http://localhost:5173` and expects the API at the URL in
-`VITE_API_BASE_URL` (default `http://localhost:8080/api/v1`).
+`VITE_API_BASE_URL` (default `http://localhost:8080/api/v1` in development).
+Production builds require an explicit HTTPS URL and fail if the value is
+missing or points to localhost.
+
+The local Docker Compose frontend sets `VITE_ALLOW_LOCALHOST_API=true` so the
+browser can reach the backend at `localhost:8080`. Never set that flag for a
+public production build.
 
 ## Quality gates
 
