@@ -9,9 +9,36 @@ level. No frontend check, Java `synchronized` block, or in-memory lock is relied
 on for correctness.
 
 > **Status:** the hold, booking, expiry and reconciliation flows are implemented
-> and verified locally. Production deployment files are prepared, but no public
-> URL has been verified from this repository snapshot. See
+> and verified locally. The deployed API is live and was health-checked on
+> 2026-12-11; see [Evaluator access](#-evaluator-access). No public frontend URL
+> is verified from this repository snapshot. See
 > [Deployment status](#deployment-status).
+
+---
+
+## 🔑 Evaluator access
+
+A dedicated organizer account is provisioned on the deployed demo so evaluators
+can test the organizer workflow immediately.
+
+| Role | Email | Password |
+| --- | --- | --- |
+| `ORGANIZER` | `organizerseatlock@gmail.com` | `organizer@123` |
+
+Deployed API (verified 2026-12-11):
+
+- Health: <https://seatlock-api-m39x.onrender.com/actuator/health>
+- Swagger UI: <https://seatlock-api-m39x.onrender.com/swagger-ui/index.html>
+- API base: `https://seatlock-api-m39x.onrender.com/api/v1`
+
+Sign in with the account above to see the **Organizer dashboard** and the
+**Create event** action. Public registration always creates `USER` accounts, so
+this is the account to use for the organizer flow.
+
+> [!WARNING]
+> These are demo-only credentials in a public repository. Do not reuse this
+> password for any other service. Rotate or disable the account after the
+> evaluation period.
 
 ---
 
@@ -403,6 +430,10 @@ update users set role = 'ADMIN' where email = 'you@example.com';
 
 Promote accounts only in local/demo environments.
 
+The deployed demo's evaluator organizer is documented under
+[Evaluator access](#-evaluator-access). It is a normal `ORGANIZER` account and
+is not the retired V7 seed account.
+
 ### Inventory source of truth
 
 `events.capacity` is the only capacity value. Inventory is derived at transaction
@@ -561,7 +592,8 @@ cd backend
 Actual result in this environment (Docker unavailable):
 
 ```text
-Tests run: 18, Failures: 0, Errors: 0, Skipped: 13
+Tests run: 24, Failures: 0, Errors: 0, Skipped: 13
+OrganizerBootstrapTest: 6 passed
 JwtServiceTest: 5 passed
 SeatLockApiIntegrationTest: 7 skipped
 InventoryConcurrencyIntegrationTest: 6 skipped
@@ -673,19 +705,29 @@ of operations.
 
 ### Deployment status
 
-**No public frontend, backend, or Swagger URL is claimed as verified in this
-repository snapshot.** The previous deployment attempts surfaced a Render
-Blueprint error and a frontend "couldn't reach the API" error; those were
-configuration issues, not proof of a working deployment.
+The deployed backend is verified:
+
+| Check | URL | Result (2026-12-11) |
+| --- | --- | --- |
+| Health | `https://seatlock-api-m39x.onrender.com/actuator/health` | `200`, `{"status":"UP"}` |
+| OpenAPI JSON | `https://seatlock-api-m39x.onrender.com/v3/api-docs` | `200` |
+| Event discovery | `https://seatlock-api-m39x.onrender.com/api/v1/events?size=1` | `200` |
+| Organizer login | `POST /api/v1/auth/login` | `200`, role `ORGANIZER` |
+
+No public frontend URL is recorded or verified in this repository snapshot;
+use the frontend URL from the hackathon submission entry. The previous
+deployment attempts surfaced a Render Blueprint error and a frontend "couldn't
+reach the API" error; those were configuration issues, not proof of a working
+deployment.
 
 After deploying, verify and record:
 
 ```text
 Frontend:  https://<your-frontend>.onrender.com
-Backend:   https://<your-api>.onrender.com
-Health:    https://<your-api>.onrender.com/actuator/health
-Swagger:   https://<your-api>.onrender.com/swagger-ui.html
-API base:  https://<your-api>.onrender.com/api/v1
+Backend:   https://seatlock-api-m39x.onrender.com
+Health:    https://seatlock-api-m39x.onrender.com/actuator/health
+Swagger:   https://seatlock-api-m39x.onrender.com/swagger-ui/index.html
+API base:  https://seatlock-api-m39x.onrender.com/api/v1
 ```
 
 Do not treat the application as deployed until all of the following pass:

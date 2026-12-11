@@ -263,6 +263,26 @@ current 24-test result, and the prompts above were appended. A submission-form
 answer draft was prepared from verified repository facts; external demo URLs
 were left as placeholders rather than invented.
 
+### Prompt 21 — Evaluator organizer credentials (2026-12-11)
+
+> organizerseatlock@gmail.com
+> password : organizer@123
+> mention in the github where you can mention to see the evvalutors by
+> highlighting credintials
+
+**Intent:** give hackathon evaluators a ready-to-use organizer login in the
+public repository.
+
+**What was done in this session:** verified the supplied account against the
+deployed API: `POST /api/v1/auth/login` returned `200` with
+`role: ORGANIZER`, and `/actuator/health` returned `200` with `UP`. Added a
+highlighted **Evaluator access** section to `README.md` with the credentials,
+the deployed API/Swagger links, and a demo-only warning. The account is a
+normal `ORGANIZER`, not the retired V7 seed. The deployed frontend URL is still
+not verified in this repository snapshot, so it is not linked; evaluators
+should use the frontend URL from the submission entry. No application code was
+changed.
+
 ## 4. Implementation decisions
 
 - **Java/Spring:** Spring Boot 4.1.3, Java 21, Spring Security, Spring Data JPA,
@@ -394,9 +414,18 @@ Docker-gated integration suite.
 
 ### Deployment
 
-No public frontend, backend, or Swagger URL is claimed as verified. Deployment
-artifacts exist, but deployment is not treated as complete until the checklist
-in `README.md` passes against real URLs.
+The deployed backend was verified on 2026-12-11:
+
+| Check | URL | Result |
+| --- | --- | --- |
+| Health | `https://seatlock-api-m39x.onrender.com/actuator/health` | `200`, status `UP` |
+| OpenAPI JSON | `https://seatlock-api-m39x.onrender.com/v3/api-docs` | `200` |
+| Event discovery | `https://seatlock-api-m39x.onrender.com/api/v1/events?size=1` | `200` |
+| Organizer login | `POST /api/v1/auth/login` | `200`, role `ORGANIZER` |
+
+No public frontend URL is claimed as verified. Deployment artifacts exist, but
+the frontend deployment is not treated as complete until the checklist in
+`README.md` passes against the real URL.
 
 ## 7. Security decisions
 
