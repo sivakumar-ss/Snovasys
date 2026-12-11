@@ -43,9 +43,11 @@ limitation is stated rather than hidden.
 ## 3. Prompt history
 
 The prompts below are the working list from the development sessions. Short
-prompts are quoted; longer prompts are summarized. The exact wording of every
-earlier session was not stored in the repository, so this is a reconstructed
-record, not a verbatim transcript.
+prompts are quoted; longer prompts are summarized. Entries up to Prompt 17 were
+consolidated after the fact because the exact wording of those earlier sessions
+was not stored in the repository. From Prompt 18 onward this document is a
+dated session log written on the day of the work; the verification section
+records the commands and results from those sessions.
 
 ### Prompt 1 — Initial scaffold
 
@@ -183,6 +185,84 @@ schema and document it.
 **Intent:** remove stale API paths, stale schema claims, contradictory security
 claims, and unsupported deployment/test claims.
 
+### Prompt 18 — Full feature and guarantee audit (2026-12-11)
+
+> Audit the existing SeatLock application against 7 required features and 5
+> system guarantees using the real code, database schema, APIs, and tests.
+> Produce a per-item PASS/PARTIAL/FAIL/NOT TESTED table with evidence, an
+> overall completion percentage, and a separate critical-bugs list. Test
+> last-seat concurrency, repeated confirmation with the same idempotency key,
+> hold expiration/cancellation, and cross-user access. Do not modify code and
+> do not invent test results.
+
+**Intent:** verify the app as built, not as documented.
+
+**What was done in this session:**
+
+- Inspected `HoldService`, `BookingService`, controllers, repositories,
+  `SecurityConfig`, Flyway V1–V8, the expiration scheduler, `EventService`,
+  `AuthService`, `AuditController`, and the matching frontend pages, hooks,
+  and services.
+- Created a scratch PostgreSQL 19 cluster (port 55440, trust auth) because the
+  pre-existing local clusters had unknown credentials or broken data
+  directories. Ran Flyway V1–V8 against it and started the backend on port 8090
+  with `HOLD_TTL_SECONDS=15` and `HOLD_EXPIRY_SWEEP_MS=2000` for live testing.
+- Ran `./mvnw test`: 24 tests, 11 passed, 13 skipped (Testcontainers requires
+  Docker, which is unavailable here).
+- Ran the frontend `tsc -b` build (exit 0) and `oxlint` (warnings only); there
+  are no frontend test files.
+- Ran live API test scripts from the temp directory (not committed): auth,
+  event creation and role denial, anonymous browsing, holds, idempotent
+  confirmation, expiry, cancellation, ownership, a 40-request last-seat race,
+  20 concurrent same-key confirms, and admin reconciliation with DB
+  ground-truth checks.
+
+**Result recorded at the time:** all 7 features passed except F7 (the "My
+Bookings" page shows bookings only; holds are on a separate page) → 6 PASS,
+1 PARTIAL. All 5 guarantees passed. No critical bugs found. Overall
+completion reported as ~93%. The backend was run against the scratch database
+rather than relying on the skipped integration tests. The 13 skipped tests are
+recorded as skipped, not passed.
+
+### Prompt 19 — Organizer login help (2026-12-11)
+
+> how can i login as a organizer
+>
+> the Render deployment
+
+**Intent:** explain how to obtain an organizer account without a seeded
+password.
+
+**What was done in this session:** read `OrganizerBootstrap.java`,
+`OrganizerBootstrapProperties.java`, `docs/DEPLOYMENT.md`, and `render.yaml`.
+Confirmed that public registration always creates `USER`, the seeded demo
+organizer was retired by V8, and the supported path is the
+`BOOTSTRAP_ORGANIZER_ENABLED` + `BOOTSTRAP_ORGANIZER_EMAIL` environment
+variables (optionally `BOOTSTRAP_ORGANIZER_PASSWORD` when creating the account)
+followed by a restart and a fresh login so the JWT carries the new role. Gave
+Render Dashboard steps, the expected promotion log line, verification via
+`/api/v1/users/me`, cleanup of the variables, and the direct-SQL fallback.
+No code changes were made.
+
+### Prompt 20 — Submission readiness and as-you-go record (2026-12-11)
+
+> a PROMPTS.md written as you go; the submission form on the site, filled in.
+> Tech: any stack, any database - it must use a real database, not in-memory
+> state that resets.
+
+**Intent:** make the development record credible for submission and verify the
+real-database requirement.
+
+**What was done in this session:** confirmed the only JDBC driver in
+`backend/pom.xml` is PostgreSQL, `application.yml` points at
+`jdbc:postgresql://...`, Hibernate runs `ddl-auto: validate`, Flyway owns the
+schema, and a grep for in-memory stores found none. Updated this document:
+the introduction now distinguishes the reconstructed earlier prompts from the
+dated entries from Prompt 18 onward, the verification section now records the
+current 24-test result, and the prompts above were appended. A submission-form
+answer draft was prepared from verified repository facts; external demo URLs
+were left as placeholders rather than invented.
+
 ## 4. Implementation decisions
 
 - **Java/Spring:** Spring Boot 4.1.3, Java 21, Spring Security, Spring Data JPA,
@@ -226,7 +306,7 @@ this pass.
 | The root `INVENTORY_DESIGN.md` was missing. | The root file is now canonical; `docs/INVENTORY_DESIGN.md` points to it. |
 | `API_DOCUMENTATION.md` documented booking creation as `POST /api/v1/bookings`. | The primary flow is now documented as `POST /api/v1/holds/{holdId}/confirm`; the legacy endpoint is marked legacy. |
 | k6 scripts still used `slug`, `ticketTypes`, and `firstName`/`lastName`. | They now use `id`, capacity/availability fields, and the `name` registration field. |
-| Test counts in the documentation were stale. | The recorded counts now match the test sources: 5 unit tests, 7 + 6 Docker-gated integration tests. |
+| Test counts in the documentation were stale. | The recorded counts now match the test sources: 11 unit tests (5 JWT + 6 organizer bootstrap), 7 + 6 Docker-gated integration tests. |
 
 ### Reported during development, not independently re-verified
 
@@ -259,7 +339,8 @@ cd backend
 Result in this environment (Docker unavailable):
 
 ```text
-Tests run: 18, Failures: 0, Errors: 0, Skipped: 13
+Tests run: 24, Failures: 0, Errors: 0, Skipped: 13
+OrganizerBootstrapTest: 6 passed
 JwtServiceTest: 5 passed
 SeatLockApiIntegrationTest: 7 skipped
 InventoryConcurrencyIntegrationTest: 6 skipped
@@ -273,18 +354,43 @@ executed here. They are not claimed as passed.
 
 ```bash
 cd frontend
-npm run build
+npx tsc -b
+npm run lint
 ```
 
-The production build passes. `npm run build` runs `tsc -b` before Vite. The
-bundle-size warning for the main chunk is a warning, not a build failure.
+`tsc -b` exits 0. `oxlint` exits 0 with warnings only (Fast Refresh export
+shape and `set-state-in-effect` advisories). There is no frontend test script
+in `package.json`. The production `npm run build` (which runs `tsc -b` before
+Vite) was verified in an earlier pass; the bundle-size warning for the main
+chunk is a warning, not a build failure.
 
 ### Manual results
 
-`docs/TEST_REPORT.md` records the manual audit run: last-seat concurrency,
-idempotent retries, TTL expiry, cancellation, ownership checks, JWT rejection,
-and reconciliation. Those results were recorded during the audit run; this
-documentation pass did not re-run the 100-request concurrency test.
+`docs/TEST_REPORT.md` records an earlier manual audit run; that report itself
+notes that the Docker-gated integration tests were skipped.
+
+The 2026-12-11 audit re-ran the checks against a real backend and a scratch
+PostgreSQL 19 database (port 55440) with `HOLD_TTL_SECONDS=15` and
+`HOLD_EXPIRY_SWEEP_MS=2000`. Verified live:
+
+- Registration 201 (`USER`), login 200, bad password 401.
+- Organizer event creation 201; plain `USER` → 403; anonymous browse 200.
+- Hold creation with `expiresAt`; over-capacity → 409; quantity 0 → 400.
+- Confirmation 201; same key retry returned the same booking id and reference;
+  missing key 400; key reuse with a different hold 409; same hold with a
+  different key 409; cancelled-hold confirm 409.
+- 40 parallel requests for the last seat: 1 success, 39 conflicts.
+- 20 concurrent confirms with the same key: 1 booking row.
+- Isolated expiry: available 3 → 5, hold status `EXPIRED`.
+- Hold cancel 2 → 5; booking cancel 3 → 5.
+- Cross-user hold confirm/cancel/read 403; cross-user booking read/cancel 403;
+  anonymous 401.
+- Admin reconciliation 200 with 0 mismatches; DB ground truth matched the API.
+
+The test scripts lived in the temp directory, not in the repository. The
+scratch database and backend were stopped after the audit. These results are
+recorded as observed in this environment; they are not a substitute for the
+Docker-gated integration suite.
 
 ### Deployment
 
